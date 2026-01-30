@@ -558,7 +558,7 @@ void OSXKeyState::setKeyboardModifiers(CGKeyCode virtualKey, bool keyDown)
   }
 }
 
-kern_return_t OSXKeyState::postHIDVirtualKey(uint8_t virtualKey, bool postDown)
+kern_return_t OSXKeyState::postHIDVirtualKey(uint8_t virtualKey, bool postDown, bool repeat)
 {
   NXEventData event;
   bzero(&event, sizeof(NXEventData));
@@ -571,6 +571,7 @@ kern_return_t OSXKeyState::postHIDVirtualKey(uint8_t virtualKey, bool postDown)
           IOHIDPostEvent(driver, NX_FLAGSCHANGED, {0, 0}, &event, kNXEventDataVersion, getKeyboardEventFlags(), true);
     } else {
       event.key.keyCode = virtualKey;
+      event.key.repeat = repeat && postDown ? 1 : 0;
       const auto eventType = postDown ? NX_KEYDOWN : NX_KEYUP;
       result = IOHIDPostEvent(driver, eventType, {0, 0}, &event, kNXEventDataVersion, 0, false);
     }
@@ -579,10 +580,13 @@ kern_return_t OSXKeyState::postHIDVirtualKey(uint8_t virtualKey, bool postDown)
   return result;
 }
 
-void OSXKeyState::postKeyboardKey(CGKeyCode virtualKey, bool keyDown)
+void OSXKeyState::postKeyboardKey(CGKeyCode virtualKey, bool keyDown, bool repeat)
 {
   CGEventRef event = CGEventCreateKeyboardEvent(nullptr, virtualKey, keyDown);
   if (event) {
+    if (repeat && keyDown) {
+      CGEventSetIntegerValueField(event, kCGKeyboardEventAutorepeat, 1);
+    }
     CGEventSetFlags(event, getKeyboardEventFlags());
     CGEventPost(kCGHIDEventTap, event);
     CFRelease(event);
@@ -600,15 +604,23 @@ void OSXKeyState::fakeKey(const Keystroke &keystroke)
     KeyButton button = keystroke.m_data.m_button.m_button;
     CGKeyCode virtualKey = mapKeyButtonToVirtualKey(button);
 
+    bool repeat = keystroke.m_data.m_button.m_repeat;
+
     LOG_DEBUG1(
         "  button=0x%04x virtualKey=0x%04x keyDown=%s client=0x%04x", button, virtualKey, keyDown ? "down" : "up",
         client
     );
 
+    // Skip key-up events during autorepeat — matches Windows behavior
+    // (MSWindowsKeyState::fakeKey skips key-ups when m_repeat is true).
+    if (repeat && !keyDown) {
+      break;
+    }
+
     setKeyboardModifiers(virtualKey, keyDown);
-    if (postHIDVirtualKey(virtualKey, keyDown) != KERN_SUCCESS) {
+    if (postHIDVirtualKey(virtualKey, keyDown, repeat) != KERN_SUCCESS) {
       LOG_WARN("fail to post hid event");
-      postKeyboardKey(virtualKey, keyDown);
+      postKeyboardKey(virtualKey, keyDown, repeat);
     }
 
     break;

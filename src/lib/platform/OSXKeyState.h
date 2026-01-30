@@ -130,7 +130,7 @@ private:
   // Post a key event to HID manager. It posts an event to HID client, a
   // much lower level than window manager which's the target from carbon
   // CGEventPost
-  kern_return_t postHIDVirtualKey(uint8_t virtualKeyCode, bool postDown);
+  kern_return_t postHIDVirtualKey(uint8_t virtualKeyCode, bool postDown, bool repeat = false);
 
   // Get keyboard event flags accorfing to keyboard modifiers
   CGEventFlags getKeyboardEventFlags() const;
@@ -138,7 +138,7 @@ private:
 
   void setKeyboardModifiers(CGKeyCode virtualKey, bool keyDown);
 
-  void postKeyboardKey(CGKeyCode virtualKey, bool keyDown);
+  void postKeyboardKey(CGKeyCode virtualKey, bool keyDown, bool repeat = false);
 
 private:
   // OS X uses a physical key if 0 for the 'A' key.  deskflow reserves

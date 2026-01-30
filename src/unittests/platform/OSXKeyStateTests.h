@@ -20,6 +20,8 @@ private Q_SLOTS:
   void fakePollShift();
   void fakePollChar();
   void fakePollCharWithModifier();
+  void fakeKeyRepeat();
+  void fakeKeyRepeatStaysPressed();
 
 private:
   bool isKeyPressed(const OSXKeyState &keyState, KeyButton button);

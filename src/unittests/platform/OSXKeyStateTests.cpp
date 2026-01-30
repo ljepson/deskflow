@@ -113,6 +113,71 @@ void OSXKeyStateTests::fakePollCharWithModifier()
   keyState.fakeKeyUp(2);
 }
 
+void OSXKeyStateTests::fakeKeyRepeat()
+{
+  deskflow::KeyMap keyMap;
+  EventQueue eventQueue;
+  OSXKeyState keyState(&eventQueue, keyMap, {"en"}, true);
+  keyState.updateKeyMap();
+
+  // Press a key, then repeat it, then release.
+  // This exercises the fakeKey() autorepeat path: key-up events with
+  // m_repeat=true should be suppressed, and key-down events with
+  // m_repeat=true should have kCGKeyboardEventAutorepeat set.
+  keyState.fakeKeyDown(A_CHAR_ID, 0, 1, "en");
+  QVERIFY(isKeyPressed(keyState, A_CHAR_BUTTON));
+
+  // Simulate 3 repeats — internally calls fakeKey() with m_repeat=true
+  keyState.fakeKeyRepeat(A_CHAR_ID, 0, 3, 1, "en");
+  QVERIFY(isKeyPressed(keyState, A_CHAR_BUTTON));
+
+  keyState.fakeKeyUp(1);
+  QVERIFY(!isKeyPressed(keyState, A_CHAR_BUTTON));
+
+  // Clean up typed characters — fakeKey posts real OS events, so undo
+  // any characters that may have been typed into the focused app.
+  // Existing tests (fakePollChar, fakePollCharWithModifier) do the same.
+  keyState.fakeKeyDown(kKeyBackSpace, 0, 2, "en");
+  keyState.fakeKeyUp(2);
+  keyState.fakeKeyDown(kKeyBackSpace, 0, 3, "en");
+  keyState.fakeKeyUp(3);
+  keyState.fakeKeyDown(kKeyBackSpace, 0, 4, "en");
+  keyState.fakeKeyUp(4);
+  keyState.fakeKeyDown(kKeyBackSpace, 0, 5, "en");
+  keyState.fakeKeyUp(5);
+}
+
+void OSXKeyStateTests::fakeKeyRepeatStaysPressed()
+{
+  deskflow::KeyMap keyMap;
+  EventQueue eventQueue;
+  OSXKeyState keyState(&eventQueue, keyMap, {"en"}, true);
+  keyState.updateKeyMap();
+
+  // Verify that after initial press + repeat, the key remains pressed
+  // (i.e., repeat key-ups are suppressed and don't cause premature release).
+  keyState.fakeKeyDown(A_CHAR_ID, 0, 1, "en");
+  QVERIFY(isKeyPressed(keyState, A_CHAR_BUTTON));
+
+  // Multiple repeats — key must stay pressed through all of them
+  for (int i = 0; i < 5; ++i) {
+    keyState.fakeKeyRepeat(A_CHAR_ID, 0, 1, 1, "en");
+    QVERIFY2(isKeyPressed(keyState, A_CHAR_BUTTON), qPrintable(QString("Key released during repeat iteration %1").arg(i)));
+  }
+
+  // Only after explicit release should the key be up
+  keyState.fakeKeyUp(1);
+  QVERIFY(!isKeyPressed(keyState, A_CHAR_BUTTON));
+
+  // Clean up typed characters — fakeKey posts real OS events, so undo
+  // any characters that may have been typed into the focused app.
+  // Existing tests (fakePollChar, fakePollCharWithModifier) do the same.
+  for (int i = 0; i < 6; ++i) {
+    keyState.fakeKeyDown(kKeyBackSpace, 0, static_cast<KeyButton>(10 + i), "en");
+    keyState.fakeKeyUp(static_cast<KeyButton>(10 + i));
+  }
+}
+
 bool OSXKeyStateTests::isKeyPressed(const OSXKeyState &keyState, KeyButton button)
 {
   // HACK: allow os to realize key state changes.

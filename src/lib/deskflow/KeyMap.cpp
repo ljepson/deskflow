@@ -946,10 +946,11 @@ void KeyMap::addKeystrokes(
     break;
 
   case kKeystrokeRepeat:
-    if (deskflow::platform::isWindows()) {
-      // Windows repeat needs this
+    if (deskflow::platform::isWindows() || deskflow::platform::isMac()) {
       keystrokes.push_back(Keystroke(button, false, true, data));
       keystrokes.push_back(Keystroke(button, true, true, data));
+    } else {
+      // Linux/libei: no repeat keystrokes needed (PR #9217, #9234)
     }
     break;
 

@@ -45,3 +45,7 @@ CMakeFiles/*
 
 # scripts folder
 /scripts
+INSTALL.md
+USAGE.md
+repomix-output.xml
+*.tmp
